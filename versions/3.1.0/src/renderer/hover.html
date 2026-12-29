@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; font-src 'self'; script-src 'self'">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ServerPulse · карточка</title>
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="hover.css">
+</head>
+<body class="hc-body">
+  <svg xmlns="http://www.w3.org/2000/svg" class="svg-sprite" aria-hidden="true" focusable="false">
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19.5 6.5"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><path d="M12 7.5h.01"/></symbol>
+  </svg>
+
+  <div class="hc-pad" id="hc-pad">
+    <article class="hc-card status-pending" id="hc-card" data-status="pending" aria-live="polite">
+      <header class="hc-head">
+        <div class="hc-mark mark-0" id="hc-mark">S</div>
+        <div class="hc-titles">
+          <div class="hc-name-row">
+            <h1 id="hc-name">Сервер</h1>
+            <span class="status-pill status-pending" id="hc-status"><span class="pill-dot"></span><span id="hc-status-text">Проверка</span></span>
+          </div>
+          <div class="hc-target-row">
+            <span class="proto-chip" id="hc-proto">TCP</span>
+            <span class="hc-target" id="hc-target">—</span>
+          </div>
+        </div>
+      </header>
+
+      <div class="hc-metrics">
+        <div class="hc-metric" id="hc-metric-lat">
+          <div class="hc-label">Задержка сейчас</div>
+          <div class="hc-value-row"><span class="hc-value hc-value-lg" id="hc-lat">—</span><span class="hc-unit" id="hc-lat-unit"></span></div>
+          <div class="hc-sub" id="hc-lat-sub">Ожидание проверки</div>
+        </div>
+        <div class="hc-metric">
+          <div class="hc-label">Доступность · 24 ч</div>
+          <div class="hc-value-row"><span class="hc-value" id="hc-uptime24">—</span></div>
+          <div class="hc-sub" id="hc-checks24">0 проверок</div>
+        </div>
+        <div class="hc-metric">
+          <div class="hc-label">Доступность · 7 дней</div>
+          <div class="hc-value-row"><span class="hc-value" id="hc-uptime7d">—</span></div>
+          <div class="hc-sub" id="hc-incidents24">0 инцидентов за сутки</div>
+        </div>
+        <div class="hc-metric">
+          <div class="hc-label">Средняя · 24 ч</div>
+          <div class="hc-value-row"><span class="hc-value" id="hc-avg24">—</span><span class="hc-unit" id="hc-avg24-unit"></span></div>
+          <div class="hc-sub" id="hc-minmax24">мин — · макс —</div>
+        </div>
+      </div>
+
+      <section class="hc-block">
+        <div class="hc-block-head"><span>Активность за час</span><span class="hc-mono" id="hc-interval"></span></div>
+        <div class="hc-spark" id="hc-spark"></div>
+      </section>
+
+      <section class="hc-block">
+        <div class="hc-block-head"><span>Последние проверки</span><span class="hc-mono" id="hc-last-check"></span></div>
+        <div class="hc-recent" id="hc-recent"></div>
+      </section>
+
+      <footer class="hc-foot">
+        <svg class="ico ico-xs"><use href="#i-info"></use></svg>
+        <span>Клик — подробный график · правый клик — меню</span>
+      </footer>
+    </article>
+  </div>
+
+  <script src="hover.js"></script>
+</body>
+</html>

@@ -1,0 +1,345 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; font-src 'self'; script-src 'self'">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ServerPulse</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <svg xmlns="http://www.w3.org/2000/svg" class="svg-sprite" aria-hidden="true" focusable="false">
+    <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></symbol>
+    <symbol id="i-rotate" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 2.64-6.36"/><path d="M3 3v6h6"/></symbol>
+    <symbol id="i-more" viewBox="0 0 24 24"><path d="M12 5h.01M12 12h.01M12 19h.01"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24"><rect x="6" y="4.5" width="4" height="15" rx="1.2"/><rect x="14" y="4.5" width="4" height="15" rx="1.2"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4.8v14.4L19.2 12 7 4.8Z"/></symbol>
+    <symbol id="i-compact" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M9.5 4v16"/><path d="m16.5 9.5-2.5 2.5 2.5 2.5"/></symbol>
+    <symbol id="i-expand" viewBox="0 0 24 24"><path d="M9 4H4v5"/><path d="m4 4 7 7"/><path d="M15 20h5v-5"/><path d="m20 20-7-7"/><path d="M20 9V4h-5"/><path d="m20 4-7 7"/><path d="M4 15v5h5"/><path d="m4 20 7-7"/></symbol>
+    <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16h14v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/></symbol>
+    <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 6h9"/><path d="M17 6h3"/><circle cx="15" cy="6" r="2"/><path d="M4 12h3"/><path d="M11 12h9"/><circle cx="9" cy="12" r="2"/><path d="M4 18h7"/><path d="M15 18h5"/><circle cx="13" cy="18" r="2"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M8 6V4.2h8V6"/><path d="M19 6l-1 14a2 2 0 0 1-2 1.8H8A2 2 0 0 1 6 20L5 6"/><path d="M10 11v6M14 11v6"/></symbol>
+    <symbol id="i-edit" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19.5 6.5"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="12" height="12" rx="2.5"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></symbol>
+    <symbol id="i-upload" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m17 8-5-5-5 5"/><path d="M12 3v12"/></symbol>
+    <symbol id="i-folder" viewBox="0 0 24 24"><path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.66-.9l-.82-1.2A2 2 0 0 0 7.94 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24"><path d="m10.29 3.86-8.18 14.14A2 2 0 0 0 3.82 21h16.36a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><path d="M12 7.5h.01"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+    <symbol id="i-activity" viewBox="0 0 24 24"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></symbol>
+    <symbol id="i-wifi" viewBox="0 0 24 24"><path d="M2 8.8a16 16 0 0 1 20 0"/><path d="M5 12.5a11 11 0 0 1 14 0"/><path d="M8.5 16a6 6 0 0 1 7 0"/><path d="M12 19.5h.01"/></symbol>
+    <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3a14 14 0 0 1 0 18 14 14 0 0 1 0-18Z"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 22s8-3.6 8-10V5l-8-3-8 3v7c0 6.4 8 10 8 10Z"/><path d="m9 12 2 2 4-4"/></symbol>
+    <symbol id="i-cpu" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/><rect x="9.5" y="9.5" width="5" height="5" rx="1"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/></symbol>
+  </svg>
+
+  <div class="app" id="app">
+    <header class="titlebar" id="titlebar">
+      <div class="titlebar-brand">
+        <img class="brand-logo" src="../assets/icon.png" width="26" height="26" alt="" draggable="false">
+        <div class="brand-copy">
+          <span class="brand-name">ServerPulse</span>
+          <span class="brand-sub">uptime monitor</span>
+        </div>
+      </div>
+      <div class="titlebar-status" id="titlebar-status"></div>
+      <div class="titlebar-actions">
+        <button type="button" class="icon-btn" id="btn-refresh-all" title="Проверить все серверы сейчас" aria-label="Проверить все серверы сейчас"><svg class="ico"><use href="#i-refresh"></use></svg></button>
+        <button type="button" class="icon-btn" id="btn-pause-all" title="Приостановить мониторинг" aria-label="Приостановить мониторинг"><svg class="ico"><use href="#i-pause"></use></svg></button>
+        <button type="button" class="icon-btn" id="btn-compact" title="Компактный вид — список серверов" aria-label="Компактный вид — список серверов"><svg class="ico"><use href="#i-compact"></use></svg></button>
+        <button type="button" class="icon-btn" id="btn-pin" title="Поверх всех окон" aria-label="Поверх всех окон"><svg class="ico"><use href="#i-pin"></use></svg></button>
+        <button type="button" class="icon-btn" id="btn-settings" title="Настройки" aria-label="Настройки"><svg class="ico"><use href="#i-sliders"></use></svg></button>
+      </div>
+    </header>
+
+    <div class="shell">
+      <aside class="sidebar" id="sidebar">
+        <div class="sidebar-head">
+          <div class="eyebrow">Серверы <span class="badge" id="server-count">0</span></div>
+          <button type="button" class="btn btn-primary btn-sm" id="btn-add"><svg class="ico ico-sm"><use href="#i-plus"></use></svg><span>Добавить</span></button>
+        </div>
+        <div class="server-list" id="server-list" role="listbox" aria-label="Список серверов"></div>
+        <div class="sidebar-foot">
+          <div class="fleet-card">
+            <div class="fleet-head"><span>Доступность серверов · 24 ч</span><span class="fleet-mark" id="fleet-mark"></span></div>
+            <div class="fleet-value" id="fleet-uptime">—</div>
+            <div class="fleet-meter"><span id="fleet-meter-fill"></span></div>
+            <div class="fleet-sub" id="fleet-sub">Нет данных для расчёта</div>
+          </div>
+          <div class="sidebar-foot-links">
+            <button type="button" class="side-link" id="btn-side-refresh" title="Проверить все серверы сейчас"><svg class="ico ico-sm"><use href="#i-refresh"></use></svg><span>Проверить все</span></button>
+            <button type="button" class="side-link" id="btn-side-settings" title="Настройки и данные"><svg class="ico ico-sm"><use href="#i-sliders"></use></svg><span>Настройки</span></button>
+            <div class="compact-zoom" id="compact-zoom" role="group" aria-label="Масштаб компактного вида" hidden>
+              <button type="button" class="cz-btn" data-scale-action="out" title="Уменьшить масштаб (Ctrl −)" aria-label="Уменьшить масштаб"><svg class="ico" viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
+              <button type="button" class="cz-value" data-scale-action="reset" data-compact-scale-value title="Сбросить масштаб до 100% (Ctrl 0)" aria-label="Сбросить масштаб до 100%">100%</button>
+              <button type="button" class="cz-btn" data-scale-action="in" title="Увеличить масштаб (Ctrl +)" aria-label="Увеличить масштаб"><svg class="ico" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+            </div>
+          </div>
+        </div>
+      </aside>
+
+      <main class="main" id="main">
+        <section class="empty-state" id="empty-state" hidden>
+          <div class="empty-art"><svg class="ico"><use href="#i-activity"></use></svg></div>
+          <h2>Добавьте первый сервер</h2>
+          <p>Укажите адрес или URL — ServerPulse начнёт проверять доступность, считает задержку и построит график.</p>
+          <button type="button" class="btn btn-primary" id="btn-empty-add"><svg class="ico ico-sm"><use href="#i-plus"></use></svg><span>Добавить сервер</span></button>
+        </section>
+
+        <div class="detail" id="detail" hidden>
+          <section class="hero card" id="hero" data-status="pending">
+            <div class="hero-top">
+              <div class="hero-ident">
+                <div class="hero-mark mark-0" id="hero-mark">S</div>
+                <div class="hero-titles">
+                  <div class="hero-name-row">
+                    <h1 id="hero-name">—</h1>
+                    <span class="status-pill status-pending" id="hero-status"><span class="pill-dot"></span><span id="hero-status-text">Проверка</span></span>
+                  </div>
+                  <div class="hero-target-row">
+                    <span class="proto-chip" id="hero-proto">TCP</span>
+                    <span class="hero-target" id="hero-target">—</span>
+                    <button type="button" class="mini-btn" id="btn-copy-target" title="Скопировать адрес" aria-label="Скопировать адрес"><svg class="ico ico-xs"><use href="#i-copy"></use></svg></button>
+                  </div>
+                </div>
+              </div>
+              <div class="hero-actions">
+                <button type="button" class="btn btn-ghost btn-sm" id="btn-refresh-server" title="Проверить сейчас" aria-label="Проверить сейчас"><svg class="ico ico-sm"><use href="#i-refresh"></use></svg><span class="btn-label">Проверить</span></button>
+                <button type="button" class="btn btn-ghost btn-sm" id="btn-toggle-server" title="Приостановить проверки" aria-label="Приостановить проверки"><svg class="ico ico-sm"><use href="#i-pause"></use></svg><span class="btn-label" id="label-toggle">Пауза</span></button>
+                <button type="button" class="btn btn-ghost btn-sm" id="btn-edit" title="Изменить сервер" aria-label="Изменить сервер"><svg class="ico ico-sm"><use href="#i-edit"></use></svg><span class="btn-label">Изменить</span></button>
+                <button type="button" class="icon-btn icon-btn-bordered" id="btn-reset-server" title="Сбросить статистику сервера" aria-label="Сбросить статистику сервера"><svg class="ico ico-sm"><use href="#i-rotate"></use></svg></button>
+                <button type="button" class="icon-btn icon-btn-bordered danger-hover" id="btn-delete" title="Удалить сервер" aria-label="Удалить сервер"><svg class="ico ico-sm"><use href="#i-trash"></use></svg></button>
+              </div>
+            </div>
+            <div class="hero-metrics">
+              <div class="metric metric-primary" id="metric-primary">
+                <div class="metric-label">Задержка сейчас</div>
+                <div class="metric-value"><span id="hero-latency">—</span><span class="metric-unit" id="hero-latency-unit"></span></div>
+                <div class="metric-sub" id="hero-latency-sub">Ожидание проверки</div>
+              </div>
+              <div class="metric">
+                <div class="metric-label">Доступность · 24 ч</div>
+                <div class="metric-value" id="hero-uptime24">—</div>
+                <div class="metric-sub" id="hero-checks24">0 проверок</div>
+              </div>
+              <div class="metric">
+                <div class="metric-label">Доступность · 7 дней</div>
+                <div class="metric-value" id="hero-uptime7d">—</div>
+                <div class="metric-sub" id="hero-incidents24">0 инцидентов за сутки</div>
+              </div>
+              <div class="metric">
+                <div class="metric-label">Средняя · 24 ч</div>
+                <div class="metric-value"><span id="hero-avg24">—</span><span class="metric-unit" id="hero-avg24-unit"></span></div>
+                <div class="metric-sub" id="hero-minmax24">мин — · макс —</div>
+              </div>
+            </div>
+            <div class="hero-checks" id="hero-checks" hidden>
+              <div class="hero-checks-head">
+                <span class="hero-checks-title">Проверки сервера</span>
+                <span class="muted-tag" id="hero-checks-meta"></span>
+              </div>
+              <div class="checks-grid" id="checks-grid" role="group" aria-label="Проверки сервера"></div>
+            </div>
+          </section>
+
+          <section class="card chart-card">
+            <div class="card-head">
+              <div class="card-title-wrap">
+                <h2>Динамика</h2>
+                <p class="card-sub" id="chart-sub">Задержка ответа и доступность</p>
+              </div>
+              <div class="segmented" id="range-tabs" role="tablist" aria-label="Период графика">
+                <button type="button" role="tab" data-range="1h">1 ч</button>
+                <button type="button" role="tab" data-range="6h">6 ч</button>
+                <button type="button" role="tab" data-range="24h">24 ч</button>
+                <button type="button" role="tab" data-range="7d">7 дн</button>
+              </div>
+            </div>
+            <div class="chart-wrap" id="chart-wrap">
+              <canvas id="chart" aria-label="График задержки и доступности"></canvas>
+              <div class="chart-tooltip" id="chart-tooltip" hidden></div>
+              <div class="chart-empty" id="chart-empty" hidden>
+                <svg class="ico"><use href="#i-activity"></use></svg>
+                <b id="chart-empty-title">Собираем данные</b>
+                <span id="chart-empty-text">График появится после первых проверок</span>
+              </div>
+            </div>
+            <div class="chart-foot">
+              <div class="chart-legend">
+                <span class="legend-item"><i class="legend-line"></i>Задержка</span>
+                <span class="legend-item"><i class="legend-bar ok"></i>Доступность</span>
+                <span class="legend-item"><i class="legend-bar bad"></i>Простой</span>
+              </div>
+              <div class="period-summary" id="period-summary"></div>
+            </div>
+          </section>
+
+          <div class="bottom-grid">
+            <section class="card list-card">
+              <div class="card-head compact-head">
+                <h2>Последние проверки</h2>
+                <span class="muted-tag" id="recent-meta"></span>
+              </div>
+              <div class="check-list" id="recent-list"></div>
+            </section>
+            <section class="card list-card">
+              <div class="card-head compact-head">
+                <h2>Инциденты</h2>
+                <span class="badge" id="incident-count">0</span>
+              </div>
+              <div class="incident-list" id="incident-list"></div>
+            </section>
+          </div>
+        </div>
+      </main>
+    </div>
+    <div class="modal-backdrop" id="modal-server" hidden>
+      <div class="modal modal-lg" role="dialog" aria-modal="true" aria-labelledby="server-modal-title">
+        <div class="modal-head">
+          <div>
+            <h2 id="server-modal-title">Новый сервер</h2>
+            <p class="modal-sub" id="server-modal-sub">У каждой проверки свой тип, адрес, интервал и порог сбоев</p>
+          </div>
+          <button type="button" class="icon-btn" data-close-modal="modal-server" aria-label="Закрыть"><svg class="ico"><use href="#i-x"></use></svg></button>
+        </div>
+        <form id="server-form" novalidate autocomplete="off">
+          <div class="form-body">
+            <div class="field">
+              <label for="f-name">Название</label>
+              <input id="f-name" name="name" maxlength="48" placeholder="Например, MikroTik · роутер" spellcheck="false" data-field="name">
+              <div class="field-error" data-error-for="name"></div>
+            </div>
+
+            <div class="checks-head">
+              <div class="checks-head-copy">
+                <span class="label">Проверки <span class="badge" id="checks-count">1</span></span>
+                <div class="field-hint">У каждой проверки свой тип, адрес, интервал и порог сбоев. Сервер считается недоступным, если не проходит хотя бы одна включённая проверка.</div>
+              </div>
+              <button type="button" class="btn btn-ghost btn-sm" id="btn-add-check" title="Добавить ещё одну проверку"><svg class="ico ico-sm"><use href="#i-plus"></use></svg><span>Добавить</span></button>
+            </div>
+            <div class="field-error checks-error" data-error-for="checks"></div>
+            <div class="checks-editor" id="checks-editor"></div>
+
+            <label class="check-row-toggle">
+              <input type="checkbox" id="f-enabled" name="enabled" checked>
+              <span class="switch-ui"></span>
+              <span class="toggle-copy"><b>Проверять сервер</b><small>Снимите флажок, чтобы поставить на паузу все проверки сервера</small></span>
+            </label>
+            <div class="form-error" data-error-for="_form"></div>
+          </div>
+          <div class="modal-foot">
+            <button type="button" class="btn btn-ghost" data-close-modal="modal-server">Отмена</button>
+            <button type="submit" class="btn btn-primary" id="btn-save-server"><svg class="ico ico-sm"><use href="#i-check"></use></svg><span id="btn-save-server-label">Добавить сервер</span></button>
+          </div>
+        </form>
+
+      </div>
+    </div>
+    <div class="modal-backdrop" id="modal-settings" hidden>
+      <div class="modal modal-md" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+        <div class="modal-head">
+          <div>
+            <h2 id="settings-title">Настройки</h2>
+            <p class="modal-sub">Виджет, уведомления и хранение данных</p>
+          </div>
+          <button type="button" class="icon-btn" data-close-modal="modal-settings" aria-label="Закрыть"><svg class="ico"><use href="#i-x"></use></svg></button>
+        </div>
+        <div class="modal-body settings-body">
+          <section class="settings-section">
+            <h3>Окно и поведение</h3>
+            <label class="setting-row">
+              <span class="setting-copy"><b>Поверх всех окон</b><small>Виджет остаётся видимым поверх других приложений</small></span>
+              <span class="switch"><input type="checkbox" data-setting="alwaysOnTop"><span class="switch-track"></span></span>
+            </label>
+            <label class="setting-row">
+              <span class="setting-copy"><b>Компактный вид</b><small>Только список серверов; размер окна можно менять, а при наведении мыши всплывает карточка с деталями</small></span>
+              <span class="switch"><input type="checkbox" data-setting="compactMode"><span class="switch-track"></span></span>
+            </label>
+            <div class="setting-row setting-row-static" id="row-compact-scale" hidden>
+              <span class="setting-copy"><b>Масштаб компактного вида</b><small>Размер строк, текста и карточки-подсказки: 70–150%</small></span>
+              <div class="stepper" role="group" aria-label="Масштаб компактного вида">
+                <button type="button" class="mini-btn" data-scale-action="out" title="Уменьшить масштаб" aria-label="Уменьшить масштаб"><svg class="ico ico-xs" viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
+                <button type="button" class="stepper-value" data-scale-action="reset" data-compact-scale-value title="Сбросить масштаб до 100%" aria-label="Сбросить масштаб до 100%">100%</button>
+                <button type="button" class="mini-btn" data-scale-action="in" title="Увеличить масштаб" aria-label="Увеличить масштаб"><svg class="ico ico-xs" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+              </div>
+            </div>
+            <label class="setting-row" id="row-compact-autofit" hidden>
+              <span class="setting-copy"><b>Автоподбор размера окна</b><small>Окно само подстраивается под число серверов; отключается, когда вы меняете размер вручную</small></span>
+              <span class="switch"><input type="checkbox" id="chk-compact-autofit"><span class="switch-track"></span></span>
+            </label>
+            <label class="setting-row">
+              <span class="setting-copy"><b>Автозапуск с Windows</b><small>Ярлык в папке автозагрузки, старт сразу в трей</small></span>
+              <span class="switch"><input type="checkbox" data-setting="launchAtLogin"><span class="switch-track"></span></span>
+            </label>
+            <label class="setting-row">
+              <span class="setting-copy"><b>Запускать свёрнутым в трей</b><small>При старте окно не появляется, работает только иконка в трее</small></span>
+              <span class="switch"><input type="checkbox" data-setting="startMinimized"><span class="switch-track"></span></span>
+            </label>
+            <label class="setting-row">
+              <span class="setting-copy"><b>Закрывать в трей</b><small>Кнопка × скрывает виджет, мониторинг продолжается</small></span>
+              <span class="switch"><input type="checkbox" data-setting="closeToTray"><span class="switch-track"></span></span>
+            </label>
+          </section>
+
+          <section class="settings-section">
+            <h3>Уведомления</h3>
+            <label class="setting-row">
+              <span class="setting-copy"><b>Системные уведомления</b><small>Когда сервер стал недоступен или снова заработал</small></span>
+              <span class="switch"><input type="checkbox" data-setting="notifications"><span class="switch-track"></span></span>
+            </label>
+            <label class="setting-row">
+              <span class="setting-copy"><b>Звук уведомлений</b><small>Не приглушать системные оповещения</small></span>
+              <span class="switch"><input type="checkbox" data-setting="soundAlerts"><span class="switch-track"></span></span>
+            </label>
+          </section>
+
+          <section class="settings-section">
+            <h3>Данные</h3>
+            <div class="data-path">
+              <code id="settings-data-dir" title="">—</code>
+              <button type="button" class="btn btn-ghost btn-sm" id="btn-open-data" title="Открыть папку с конфигурацией и историей"><svg class="ico ico-sm"><use href="#i-folder"></use></svg><span>Открыть</span></button>
+            </div>
+            <div class="data-actions">
+              <button type="button" class="btn btn-ghost" id="btn-export-config"><svg class="ico ico-sm"><use href="#i-download"></use></svg><span>Экспорт настроек</span></button>
+              <button type="button" class="btn btn-ghost" id="btn-import-config"><svg class="ico ico-sm"><use href="#i-upload"></use></svg><span>Импорт настроек</span></button>
+            </div>
+            <button type="button" class="btn btn-danger-ghost full-width" id="btn-reset-history"><svg class="ico ico-sm"><use href="#i-rotate"></use></svg><span>Сбросить статистику всех серверов</span></button>
+          </section>
+
+          <div class="settings-about">
+            <span><b>ServerPulse</b> <span id="settings-version">4.0.0</span></span>
+            <span>Все данные хранятся локально</span>
+          </div>
+        </div>
+        <div class="modal-foot">
+          <button type="button" class="btn btn-primary" data-close-modal="modal-settings">Готово</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="modal-backdrop modal-top" id="modal-confirm" hidden>
+      <div class="modal modal-sm" role="alertdialog" aria-modal="true" aria-labelledby="confirm-title" aria-describedby="confirm-text">
+        <div class="confirm-body">
+          <div class="confirm-icon" id="confirm-icon"><svg class="ico"><use href="#i-alert"></use></svg></div>
+          <h2 id="confirm-title">Подтвердите действие</h2>
+          <p id="confirm-text"></p>
+        </div>
+        <div class="modal-foot">
+          <button type="button" class="btn btn-ghost" id="confirm-cancel">Отмена</button>
+          <button type="button" class="btn btn-danger" id="confirm-ok">Подтвердить</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="ctx-menu" id="ctx-menu" role="menu" aria-label="Действия с сервером" hidden></div>
+
+    <div class="toasts" id="toasts" aria-live="polite" aria-atomic="false"></div>
+  </div>
+  <script src="chart.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
