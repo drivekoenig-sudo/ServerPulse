@@ -22,6 +22,9 @@ contextBridge.exposeInMainWorld('serverPulse', {
   queryHistory: (id, range) => ipcRenderer.invoke('history:query', id, range),
   clearHistory: (id) => ipcRenderer.invoke('history:clear', id ?? null),
   updateSettings: (patch) => ipcRenderer.invoke('settings:update', patch),
+  checkUpdates: () => ipcRenderer.invoke('updates:check'),
+  dismissUpdate: (version) => ipcRenderer.invoke('updates:dismiss', version),
+  openExternal: (url) => ipcRenderer.invoke('shell:open-external', url),
   exportConfig: () => ipcRenderer.invoke('config:export'),
   importConfig: () => ipcRenderer.invoke('config:import'),
   openDataDir: () => ipcRenderer.invoke('data:open-dir'),
@@ -49,6 +52,7 @@ contextBridge.exposeInMainWorld('serverPulse', {
   onHistoryReset: (cb) => subscribe('history:reset', cb),
   onHoverData: (cb) => subscribe('hover:data', cb),
   onTileData: (cb) => subscribe('tile:data', cb),
+  onUpdateStatus: (cb) => subscribe('update:status', cb),
   onHoverHidden: (cb) => subscribe('hover:hidden', cb),
   onRefitCompact: (cb) => subscribe('compact:refit', cb)
 });

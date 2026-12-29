@@ -18,6 +18,8 @@
     snapshot: null,
     servers: [],
     settings: null,
+    updateInfo: null,
+    updateStatus: null,
     statuses: {},
     summary: { total: 0, online: 0, offline: 0, degraded: 0, pending: 0, paused: 0 },
     selectedId: null,
@@ -1650,6 +1652,7 @@
     state.snapshot = snap;
     state.servers = snap.servers;
     state.settings = snap.settings;
+    state.updateInfo = snap.updateInfo || null;
     applyTheme(state.settings.theme);
     state.statuses = snap.statuses || {};
     state.summary = snap.summary || { total: 0, online: 0, offline: 0, degraded: 0, pending: 0, paused: 0 };
@@ -1697,6 +1700,7 @@
     renderFleet();
     renderMain();
     renderCompactZoom();
+    renderUpdateBanner();
     updateCaptionSafe();
     if (modalStack.includes('modal-settings')) syncSettingsModal();
     if (compact) fitCompactHeight(true);
@@ -2084,8 +2088,76 @@
     sel.innerHTML = appearance.sounds.map((sound) => `<option value="${sound.id}">${esc(sound.name)}</option>`).join('');
   }
 
+  function renderUpdateBanner() {
+    const banner = $('update-banner');
+    const info = state.updateInfo;
+    if (!banner) return;
+    banner.hidden = !info;
+    if (info) {
+      $('update-banner-text').innerHTML = `Доступна <b>ServerPulse ${esc(info.version)}</b> — портативная сборка на GitHub`;
+    }
+  }
+
+  function syncUpdateStatus() {
+    const text = $('update-status-text');
+    const sub = $('update-status-sub');
+    if (!text || !sub) return;
+    const status = state.updateStatus;
+    if (status && status.checking) {
+      text.textContent = 'Проверяем GitHub…';
+      return;
+    }
+    if (state.updateInfo) {
+      text.textContent = `Доступна версия ${state.updateInfo.version}`;
+      sub.textContent = 'Портативная версия: скачайте файл со страницы релиза вручную';
+      return;
+    }
+    if (status && status.manual && status.result) {
+      if (!status.result.ok) {
+        text.textContent = 'Не удалось проверить обновления';
+        sub.textContent = status.result.error || 'Проверьте подключение к интернету';
+      } else {
+        text.textContent = 'Установлена актуальная версия';
+        sub.textContent = 'Портативная версия: обновление скачивается вручную со страницы релиза';
+      }
+      return;
+    }
+    text.textContent = state.settings && state.settings.updateChecks
+      ? 'Автоматическая проверка включена'
+      : 'Автоматическая проверка выключена';
+    sub.textContent = 'Не чаще двух раз в сутки; при новой версии покажем ссылку на portable-сборку';
+  }
+
+  async function onCheckUpdates() {
+    const btn = $('btn-check-updates');
+    if (btn) btn.disabled = true;
+    try {
+      await api.checkUpdates();
+    } catch {
+      toast('Не удалось проверить обновления', 'error');
+    } finally {
+      if (btn) btn.disabled = false;
+      syncUpdateStatus();
+    }
+  }
+
+  function handleUpdateStatus(payload) {
+    state.updateStatus = payload;
+    if (payload && payload.manual && payload.result && !payload.checking) {
+      if (payload.result.ok) {
+        toast(payload.result.available
+          ? `Доступна ServerPulse ${payload.result.version} — ссылка в настройках`
+          : 'Установлена актуальная версия ServerPulse', 'success');
+      } else {
+        toast(`Проверка обновлений: ${payload.result.error || 'ошибка сети'}`, 'error');
+      }
+    }
+    syncUpdateStatus();
+  }
+
   function syncSettingsModal() {
     if (!state.settings) return;
+    syncUpdateStatus();
     renderCompactZoom();
     renderThemeGrid();
     renderSoundOptions();
@@ -2454,6 +2526,17 @@
     });
     $('sel-sound').addEventListener('change', (event) => onSoundChange(event.target.value));
     $('btn-preview-sound').addEventListener('click', onPreviewSound);
+    $('btn-check-updates').addEventListener('click', onCheckUpdates);
+    $('btn-update-open').addEventListener('click', () => {
+      const info = state.updateInfo;
+      const url = info && (info.downloadUrl || info.url);
+      if (url) api.openExternal(url);
+    });
+    $('btn-update-dismiss').addEventListener('click', async () => {
+      const info = state.updateInfo;
+      if (!info) return;
+      try { await api.dismissUpdate(info.version); } catch { /* ignore */ }
+    });
     $('btn-open-data').addEventListener('click', onOpenDataDir);
     $('btn-export-config').addEventListener('click', onExportConfig);
     $('btn-import-config').addEventListener('click', onImportConfig);
@@ -2538,6 +2621,7 @@
       if (payload && payload.id) selectServer(payload.id);
     });
     api.onAlert(handleAlert);
+    api.onUpdateStatus(handleUpdateStatus);
     api.onToast((payload) => {
       if (payload && payload.message) toast(payload.message, payload.type || 'info');
     });

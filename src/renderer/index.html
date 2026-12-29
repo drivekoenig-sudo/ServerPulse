@@ -59,6 +59,15 @@
       </div>
     </header>
 
+    <div class="update-banner" id="update-banner" hidden>
+      <svg class="ico ico-sm"><use href="#i-download"></use></svg>
+      <span class="update-banner-text" id="update-banner-text"></span>
+      <div class="update-banner-actions">
+        <button type="button" class="btn btn-ghost btn-sm" id="btn-update-open">Открыть релиз</button>
+        <button type="button" class="mini-btn" id="btn-update-dismiss" title="Не напоминать об этой версии" aria-label="Не напоминать об этой версии"><svg class="ico ico-xs"><use href="#i-x"></use></svg></button>
+      </div>
+    </div>
+
     <div class="shell">
       <aside class="sidebar" id="sidebar">
         <div class="sidebar-head">
@@ -313,6 +322,18 @@
           </section>
 
           <section class="settings-section">
+            <h3>Обновления</h3>
+            <label class="setting-row">
+              <span class="setting-copy"><b>Проверять обновления на GitHub</b><small>Не чаще двух раз в сутки; при новой версии покажем ссылку на portable-сборку</small></span>
+              <span class="switch"><input type="checkbox" data-setting="updateChecks"><span class="switch-track"></span></span>
+            </label>
+            <div class="setting-row setting-row-static">
+              <span class="setting-copy"><b id="update-status-text">Автоматическая проверка</b><small id="update-status-sub">Портативная версия: скачивание вручную со страницы релиза, без установки</small></span>
+              <button type="button" class="btn btn-ghost btn-sm" id="btn-check-updates">Проверить сейчас</button>
+            </div>
+          </section>
+
+          <section class="settings-section">
             <h3>Данные</h3>
             <div class="data-path">
               <code id="settings-data-dir" title="">—</code>
@@ -326,7 +347,7 @@
           </section>
 
           <div class="settings-about">
-            <span><b>ServerPulse</b> <span id="settings-version">4.4.0</span></span>
+            <span><b>ServerPulse</b> <span id="settings-version">4.5.0</span></span>
             <span>Все данные хранятся локально</span>
           </div>
         </div>

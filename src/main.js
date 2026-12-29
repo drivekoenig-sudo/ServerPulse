@@ -10,6 +10,10 @@ const { execFile } = require('node:child_process');
 const { ConfigStore, COMPACT_SCALE_MIN, COMPACT_SCALE_MAX, DETACHED_TILE_MAX } = require('./core/store');
 const { THEMES, DEFAULT_THEME } = require('./core/themes');
 const { SOUNDS, DEFAULT_SOUND } = require('./core/sounds');
+const {
+  UPDATE_CHECK_DELAY_MS, UPDATE_CHECK_INTERVAL_MS,
+  isSafeGitHubUrl, checkForUpdate
+} = require('./core/updates');
 const { HistoryStore, RANGE_MS } = require('./core/history');
 const { MonitorService } = require('./core/monitor');
 
@@ -62,6 +66,9 @@ let hoverShowTimer = null;
 const tileWindows = new Map();
 const tileBoundsTimers = new Map();
 let tilesHidden = false;
+let updateInfo = null;
+let updateTimer = null;
+let updateCheckInFlight = null;
 
 const gotLock = app.requestSingleInstanceLock();
 
@@ -93,6 +100,7 @@ if (!gotLock) {
   app.on('before-quit', () => {
     isQuitting = true;
     if (boundsTimer) { clearTimeout(boundsTimer); boundsTimer = null; }
+    stopUpdateChecks();
     if (historyTimer) { clearInterval(historyTimer); historyTimer = null; }
     hideHover();
     destroyHoverWindow();
@@ -195,6 +203,7 @@ async function init() {
   createWindow();
   createHoverWindow();
   syncDetachedTiles();
+  scheduleUpdateChecks();
   monitor.start();
 
   const clampAllTiles = () => {
@@ -1180,6 +1189,8 @@ function trayTooltip(summary) {
   const parts = [`${APP_NAME}: ${summary.online} из ${summary.total} в сети`];
   if (summary.offline > 0) parts.push(`недоступно ${summary.offline}`);
   if (summary.degraded > 0) parts.push(`нестабильно ${summary.degraded}`);
+  const info = visibleUpdateInfo();
+  if (info) parts.push(`доступна версия ${info.version}`);
   return parts.join(' · ');
 }
 
@@ -1274,6 +1285,17 @@ function updateTray() {
         updateTray();
       }
     },
+    ...(visibleUpdateInfo() ? [
+      { type: 'separator' },
+      {
+        label: `Доступна ServerPulse ${visibleUpdateInfo().version} — скачать portable`,
+        click: () => {
+          const info = visibleUpdateInfo();
+          const target = info && (info.downloadUrl || info.url);
+          if (isSafeGitHubUrl(target)) shell.openExternal(target);
+        }
+      }
+    ] : []),
     ...(Object.keys(store.settings.detachedTiles || {}).length ? [
       { type: 'separator' },
       {
@@ -1366,10 +1388,88 @@ function handleTransition(evt) {
 /*  Связь с интерфейсом                                                */
 /* ------------------------------------------------------------------ */
 
+/* ------------------------------------------------------------------ */
+/*  Проверка обновлений на GitHub (только уведомление, без установки)   */
+/* ------------------------------------------------------------------ */
+
+function visibleUpdateInfo() {
+  if (!updateInfo || !updateInfo.available) return null;
+  if (store.settings.dismissedUpdateVersion === updateInfo.version) return null;
+  return updateInfo;
+}
+
+function stopUpdateChecks() {
+  if (updateTimer) {
+    clearTimeout(updateTimer);
+    clearInterval(updateTimer);
+    updateTimer = null;
+  }
+}
+
+function scheduleUpdateChecks() {
+  stopUpdateChecks();
+  if (!store.settings.updateChecks) return;
+  const since = store.settings.lastUpdateCheckAt;
+  // Автоматическая проверка не чаще раза в 12 часов, даже если приложение перезапускали.
+  const delay = since ? Math.max(0, UPDATE_CHECK_INTERVAL_MS - (Date.now() - since)) : UPDATE_CHECK_DELAY_MS;
+  const kick = setTimeout(() => {
+    updateTimer = null;
+    performUpdateCheck(false);
+    updateTimer = setInterval(() => performUpdateCheck(false), UPDATE_CHECK_INTERVAL_MS);
+    if (updateTimer && typeof updateTimer.unref === 'function') updateTimer.unref();
+  }, delay);
+  if (kick && typeof kick.unref === 'function') kick.unref();
+  updateTimer = kick;
+}
+
+async function performUpdateCheck(manual = false) {
+  if (updateCheckInFlight) return updateCheckInFlight;
+  const now = Date.now();
+  if (!manual && (
+    !store.settings.updateChecks
+    || (store.settings.lastUpdateCheckAt && now - store.settings.lastUpdateCheckAt < UPDATE_CHECK_INTERVAL_MS)
+  )) return null;
+
+  sendToRenderer('update:status', { checking: true, manual });
+  const task = checkForUpdate(app.getVersion())
+    .then((res) => {
+      store.updateSettings({ lastUpdateCheckAt: Date.now() });
+      if (res.ok) {
+        const prevVersion = updateInfo && updateInfo.version;
+        updateInfo = res.available ? res : null;
+        const shown = visibleUpdateInfo();
+        const isNew = !!(shown && shown.version !== prevVersion);
+        // Напоминаем только о новой версии и не чаще одной проверки в 12 часов.
+        if (isNew && !manual) {
+          sendToRenderer('toast', {
+            type: 'info',
+            message: `Доступна ServerPulse ${shown.version} — портативная сборка на GitHub`
+          });
+        }
+        sendToRenderer('update:available', shown);
+        broadcastSnapshot();
+        updateTray();
+      } else if (manual) {
+        sendToRenderer('toast', { type: 'error', message: `Проверка обновлений: ${res.error}` });
+      }
+      sendToRenderer('update:status', { checking: false, manual, result: res });
+      return res;
+    })
+    .catch((err) => {
+      const res = { ok: false, error: (err && err.message) || 'Не удалось проверить обновления' };
+      sendToRenderer('update:status', { checking: false, manual, result: res });
+      return res;
+    })
+    .finally(() => { updateCheckInFlight = null; });
+  updateCheckInFlight = task;
+  return task;
+}
+
 function getFullSnapshot() {
   const snap = monitor.getSnapshot();
   return {
     ...snap,
+    updateInfo: visibleUpdateInfo(),
     meta: {
       version: app.getVersion(),
       dataDir,
@@ -1404,6 +1504,21 @@ function registerIpc() {
     defaultTheme: DEFAULT_THEME,
     defaultSound: DEFAULT_SOUND
   }));
+  ipcMain.handle('updates:check', () => performUpdateCheck(true));
+  ipcMain.handle('updates:dismiss', (event, version) => {
+    if (!mainWindow || mainWindow.isDestroyed() || event.sender !== mainWindow.webContents) return { ok: false };
+    const info = visibleUpdateInfo();
+    if (info && typeof version === 'string' && version === info.version) {
+      store.updateSettings({ dismissedUpdateVersion: version });
+      broadcastSnapshot();
+      updateTray();
+    }
+    return { ok: true };
+  });
+  ipcMain.handle('shell:open-external', (_event, url) => {
+    if (!isSafeGitHubUrl(url)) return { ok: false, error: 'Недопустимая ссылка' };
+    return shell.openExternal(url).then(() => ({ ok: true })).catch(() => ({ ok: false, error: 'Не удалось открыть браузер' }));
+  });
 
   /* --- Компактный вид и всплывающая карточка --- */
   ipcMain.on('compact:fit-height', (event, height) => {
@@ -1638,6 +1753,17 @@ function registerIpc() {
       }
       if (Object.prototype.hasOwnProperty.call(patch, 'compactAutoFit') && typeof patch.compactAutoFit === 'boolean') {
         setCompactAutoFit(patch.compactAutoFit);
+      }
+      if (Object.prototype.hasOwnProperty.call(patch, 'updateChecks') && typeof patch.updateChecks === 'boolean') {
+        store.updateSettings({ updateChecks: patch.updateChecks });
+        if (patch.updateChecks) scheduleUpdateChecks();
+        else stopUpdateChecks();
+      }
+      if (Object.prototype.hasOwnProperty.call(patch, 'dismissUpdateVersion')) {
+        const version = patch.dismissUpdateVersion;
+        if (typeof version === 'string' && /^\d+\.\d+\.\d+$/.test(version)) {
+          store.updateSettings({ dismissedUpdateVersion: version });
+        }
       }
       const simple = {};
       for (const key of ['notifications', 'soundAlerts', 'soundId', 'theme', 'closeToTray', 'startMinimized', 'selectedServerId', 'chartRange', 'pausedAll', 'compactScale']) {

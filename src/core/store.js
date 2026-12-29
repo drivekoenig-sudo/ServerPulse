@@ -30,6 +30,9 @@ const DEFAULT_SETTINGS = Object.freeze({
   launchAtLogin: false,
   notifications: true,
   soundAlerts: false,
+  updateChecks: true,
+  dismissedUpdateVersion: null,
+  lastUpdateCheckAt: null,
   soundId: DEFAULT_SOUND,
   theme: DEFAULT_THEME,
   pausedAll: false,
@@ -41,12 +44,12 @@ const DEFAULT_SETTINGS = Object.freeze({
 
 const BOOL_SETTING_KEYS = [
   'alwaysOnTop', 'compactMode', 'closeToTray', 'startMinimized',
-  'launchAtLogin', 'notifications', 'soundAlerts', 'pausedAll'
+  'launchAtLogin', 'notifications', 'soundAlerts', 'pausedAll', 'updateChecks'
 ];
 
 const IMPORT_SETTING_KEYS = [
   'alwaysOnTop', 'compactMode', 'compactScale', 'closeToTray', 'startMinimized',
-  'notifications', 'soundAlerts', 'soundId', 'theme', 'chartRange'
+  'notifications', 'soundAlerts', 'soundId', 'theme', 'updateChecks', 'chartRange'
 ];
 
 function sanitizeBounds(raw) {
@@ -133,6 +136,17 @@ function sanitizeSettings(raw, base = DEFAULT_SETTINGS) {
   }
   if (Object.prototype.hasOwnProperty.call(src, 'soundId') && src.soundId === sanitizeSoundId(src.soundId)) {
     out.soundId = src.soundId;
+  }
+  if (Object.prototype.hasOwnProperty.call(src, 'dismissedUpdateVersion')) {
+    const raw = src.dismissedUpdateVersion;
+    if (raw === null || (typeof raw === 'string' && /^\d+\.\d+\.\d+$/.test(raw))) {
+      out.dismissedUpdateVersion = raw;
+    }
+  }
+  if (Object.prototype.hasOwnProperty.call(src, 'lastUpdateCheckAt')) {
+    const raw = toFiniteNumber(src.lastUpdateCheckAt);
+    if (raw !== null && raw >= 0) out.lastUpdateCheckAt = Math.round(Math.min(raw, 4102444800000));
+    else if (src.lastUpdateCheckAt === null) out.lastUpdateCheckAt = null;
   }
   if (Object.prototype.hasOwnProperty.call(src, 'selectedServerId')) {
     if (src.selectedServerId === null || typeof src.selectedServerId === 'string') {
