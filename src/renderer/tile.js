@@ -8,7 +8,8 @@
   const api = window.serverPulse;
   const $ = (id) => document.getElementById(id);
   const STATUS_TEXT = { pending: 'Проверка', online: 'В сети', degraded: 'Нестабильно', offline: 'Недоступен', paused: 'На паузе' };
-  let currentId = null;
+  // id сервера известен сразу из URL окна — кнопки работают даже до прихода первых данных.
+  let currentId = new URLSearchParams(window.location.search).get('id') || null;
 
   function fmtMs(v) {
     if (v === null || v === undefined || !Number.isFinite(v)) return '—';
@@ -61,8 +62,8 @@
   }
 
   if (api && typeof api.onTileData === 'function') api.onTileData(render);
-  $('tile-open').addEventListener('click', () => { if (currentId) api.tileOpenServer(currentId); });
-  $('tile-back').addEventListener('click', () => { if (currentId) api.reattachTile(currentId); });
+  $('tile-open').addEventListener('click', () => { if (currentId) api.tileOpenServer(currentId).catch(() => {}); });
+  $('tile-back').addEventListener('click', () => { if (currentId) api.reattachTile(currentId).catch(() => {}); });
   $('sp-tile').addEventListener('dblclick', (event) => {
     if (event.target.closest && event.target.closest('.tile-actions')) return;
     if (currentId) api.tileOpenServer(currentId);

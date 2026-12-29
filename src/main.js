@@ -1029,9 +1029,18 @@ function createTileWindow(serverId) {
   win.on('closed', () => {
     clearTileBoundsTimer(serverId);
     tileWindows.delete(serverId);
+    // Плитку закрыли извне (например, Alt+F4): возвращаем сервер в общий список,
+    // иначе следующая рассылка статуса создаст окно заново.
+    if (!isQuitting && store && store.settings.detachedTiles && store.settings.detachedTiles[serverId]) {
+      const next = { ...store.settings.detachedTiles };
+      delete next[serverId];
+      store.updateSettings({ detachedTiles: next });
+      broadcastSnapshot();
+      updateTray();
+    }
   });
   tileWindows.set(serverId, win);
-  win.loadFile(path.join(__dirname, 'renderer', 'tile.html'));
+  win.loadFile(path.join(__dirname, 'renderer', 'tile.html'), { query: { id: serverId } });
   return win;
 }
 
@@ -1576,14 +1585,21 @@ function registerIpc() {
   });
 
   /* --- Отделённые карточки серверов --- */
+  function tileSenderAllowed(event, serverId) {
+    const id = String(serverId || '');
+    if (mainWindow && !mainWindow.isDestroyed() && event.sender === mainWindow.webContents) return true;
+    const tile = tileWindows.get(id);
+    return !!(tile && !tile.isDestroyed() && event.sender === tile.webContents);
+  }
+
   ipcMain.handle('tiles:toggle', (event, serverId, rect) => {
-    if (!mainWindow || mainWindow.isDestroyed() || event.sender !== mainWindow.webContents) return { ok: false };
+    if (!tileSenderAllowed(event, serverId)) return { ok: false };
     const detached = !!(store.settings.detachedTiles && store.settings.detachedTiles[String(serverId)]);
     return setDetachedTile(serverId, !detached, rect);
   });
 
   ipcMain.handle('tiles:reattach', (event, serverId) => {
-    if (!mainWindow || mainWindow.isDestroyed() || event.sender !== mainWindow.webContents) return { ok: false };
+    if (!tileSenderAllowed(event, serverId)) return { ok: false };
     return setDetachedTile(serverId, false);
   });
 

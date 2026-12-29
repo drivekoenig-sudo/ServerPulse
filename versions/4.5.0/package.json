@@ -1,0 +1,52 @@
+{
+  "name": "serverpulse",
+  "productName": "ServerPulse",
+  "version": "4.5.0",
+  "description": "Портативный виджет мониторинга доступности серверов для Windows",
+  "main": "src/main.js",
+  "author": "ServerPulse",
+  "license": "MIT",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test test/*.test.js",
+    "icon": "python scripts/make-icon.py",
+    "dist": "electron-builder --win"
+  },
+  "devDependencies": {
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0"
+  },
+  "build": {
+    "appId": "ru.serverpulse.widget",
+    "productName": "ServerPulse",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "src/**/*",
+      "package.json"
+    ],
+    "win": {
+      "icon": "build/icon.ico",
+      "target": [
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "dir",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "portable": {
+      "artifactName": "ServerPulse-${version}-portable.exe"
+    }
+  }
+}

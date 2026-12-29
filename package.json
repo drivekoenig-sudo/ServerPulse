@@ -1,7 +1,7 @@
 {
   "name": "serverpulse",
   "productName": "ServerPulse",
-  "version": "4.5.0",
+  "version": "4.5.1",
   "description": "Портативный виджет мониторинга доступности серверов для Windows",
   "main": "src/main.js",
   "author": "ServerPulse",
