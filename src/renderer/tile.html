@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="ru" data-theme="midnight">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; font-src 'self'; script-src 'self'">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ServerPulse · отдельная карточка</title>
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="tile.css">
+</head>
+<body class="sp-tile-body">
+  <svg xmlns="http://www.w3.org/2000/svg" class="svg-sprite" aria-hidden="true" focusable="false">
+    <symbol id="i-expand" viewBox="0 0 24 24"><path d="M9 4H4v5"/><path d="m4 4 7 7"/><path d="M15 20h5v-5"/><path d="m20 20-7-7"/><path d="M20 9V4h-5"/><path d="m20 4-7 7"/><path d="M4 15v5h5"/><path d="m4 20 7-7"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+  </svg>
+
+  <div class="tile-pad">
+    <article class="sp-tile status-pending" id="sp-tile" data-status="pending">
+      <div class="tile-top">
+        <span class="tile-mark" id="tile-mark">S</span>
+        <div class="tile-titles">
+          <div class="tile-name" id="tile-name">Сервер</div>
+          <div class="tile-target" id="tile-target"></div>
+        </div>
+        <div class="tile-actions">
+          <button type="button" class="tile-btn" id="tile-open" title="Открыть график сервера" aria-label="Открыть график сервера"><svg class="ico ico-xs"><use href="#i-expand"></use></svg></button>
+          <button type="button" class="tile-btn" id="tile-back" title="Вернуть карточку в список" aria-label="Вернуть карточку в список"><svg class="ico ico-xs"><use href="#i-x"></use></svg></button>
+        </div>
+      </div>
+      <div class="tile-mid">
+        <span class="tile-status status-pending" id="tile-status"><i class="tile-dot"></i><span id="tile-status-text">Проверка</span></span>
+        <span class="tile-lat" id="tile-lat">—</span>
+        <span class="tile-up" id="tile-up"></span>
+      </div>
+      <div class="tile-track"><span id="tile-track-fill"></span></div>
+    </article>
+  </div>
+
+  <script src="tile.js"></script>
+</body>
+</html>

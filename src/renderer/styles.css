@@ -937,6 +937,9 @@ input, select, textarea { user-select: text; }
 }
 .si-more:hover, .si-more:focus-visible { background: rgb(var(--slate-rgb) / 0.16); color: var(--text); }
 .si-more .ico { width: 17px; height: 17px; stroke-width: 3.2; }
+.si-pin { flex: none; display: inline-flex; align-items: center; color: var(--accent); opacity: 0.85; }
+.si-pin .ico { width: 11px; height: 11px; }
+.si-wrap.is-detached .server-item { opacity: 0.78; }
 
 /* Перетаскивание строк для изменения порядка серверов */
 body.is-dragging-row,

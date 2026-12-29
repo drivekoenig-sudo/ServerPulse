@@ -547,6 +547,14 @@
       const nameEl = btn.querySelector('.si-name');
       nameEl.textContent = server.name;
       nameEl.title = compact ? '' : server.name;
+      const isDetached = compact && !!(state.settings && state.settings.detachedTiles && state.settings.detachedTiles[server.id]);
+      if (isDetached) {
+        const pin = document.createElement('span');
+        pin.className = 'si-pin';
+        pin.title = 'Карточка отделена на рабочий стол';
+        pin.innerHTML = '<svg class="ico ico-xs"><use href="#i-pin"></use></svg>';
+        btn.querySelector('.si-row').insertBefore(pin, btn.querySelector('.si-latency'));
+      }
       const checks = serverChecks(server);
       const firstCheck = checks[0] || null;
       const multi = checks.length > 1;
@@ -572,7 +580,7 @@
 
       // В компактном виде у строки есть кнопка «⋮» с меню действий (доступна также по правому клику).
       const wrap = document.createElement('div');
-      wrap.className = 'si-wrap';
+      wrap.className = 'si-wrap' + (isDetached ? ' is-detached' : '');
       wrap.dataset.serverId = server.id;
       wrap.setAttribute('role', 'presentation');
       const more = document.createElement('button');
@@ -875,6 +883,10 @@
     const parts = [];
     parts.push(`<div class="ctx-head" title="${esc(server.name)}">${esc(server.name)}</div>`);
     parts.push(item('open', 'i-activity', isCompactMode() ? 'Открыть подробный график' : 'Открыть карточку сервера'));
+    if (isCompactMode()) {
+      const detached = !!(state.settings && state.settings.detachedTiles && state.settings.detachedTiles[server.id]);
+      parts.push(item(detached ? 'attach' : 'detach', 'i-pin', detached ? 'Вернуть карточку в список' : 'Отделить карточку на рабочий стол'));
+    }
     parts.push('<div class="ctx-sep" role="separator"></div>');
     parts.push(item('move-up', 'i-arrow-up', 'Переместить вверх', { disabled: serverIndex <= 0 }));
     parts.push(item('move-down', 'i-arrow-down', 'Переместить вниз', { disabled: serverIndex < 0 || serverIndex >= serverCount - 1 }));
@@ -913,6 +925,18 @@
     if (!server) return;
     if (action === 'open') {
       openServerDetails(server);
+      return;
+    }
+    if (action === 'detach' || action === 'attach') {
+      const row = $('server-list').querySelector(`.si-wrap[data-server-id="${server.id}"] .server-item`);
+      const rect = row ? row.getBoundingClientRect() : null;
+      try {
+        const res = await api.toggleDetachedTile(server.id, rect ? { x: Math.round(rect.right + 12), y: Math.round(rect.top) } : null);
+        if (!res || !res.ok) toast((res && res.error) || 'Не удалось изменить состояние карточки', 'error');
+        else toast(res.detached ? `Карточка «${server.name}» отделена — перетащите её в удобное место` : `Карточка «${server.name}» возвращена в список`, 'success');
+      } catch {
+        toast('Не удалось изменить состояние карточки', 'error');
+      }
       return;
     }
     if (action === 'refresh') {

@@ -7,7 +7,7 @@ const {
 const path = require('node:path');
 const fs = require('node:fs');
 const { execFile } = require('node:child_process');
-const { ConfigStore, COMPACT_SCALE_MIN, COMPACT_SCALE_MAX } = require('./core/store');
+const { ConfigStore, COMPACT_SCALE_MIN, COMPACT_SCALE_MAX, DETACHED_TILE_MAX } = require('./core/store');
 const { THEMES, DEFAULT_THEME } = require('./core/themes');
 const { SOUNDS, DEFAULT_SOUND } = require('./core/sounds');
 const { HistoryStore, RANGE_MS } = require('./core/history');
@@ -28,6 +28,9 @@ const HOVER_WIDTH = 372;
 const HOVER_SHADOW_PAD = 16;
 const HOVER_MIN_HEIGHT = 180;
 const HOVER_MAX_HEIGHT = 780;
+const TILE_WIDTH = 244;
+const TILE_HEIGHT = 96;
+const TILE_PAD = 14;
 const DEFAULT_NORMAL = { width: 1180, height: 840 };
 
 app.setAppUserModelId(APP_ID);
@@ -56,6 +59,9 @@ let hoverHeight = 448;
 let hoverZoom = 1;
 let hoverPendingShow = false;
 let hoverShowTimer = null;
+const tileWindows = new Map();
+const tileBoundsTimers = new Map();
+let tilesHidden = false;
 
 const gotLock = app.requestSingleInstanceLock();
 
@@ -90,6 +96,7 @@ if (!gotLock) {
     if (historyTimer) { clearInterval(historyTimer); historyTimer = null; }
     hideHover();
     destroyHoverWindow();
+    destroyAllTileWindows();
     if (compactApplied) saveCompactGeometryNow(false);
     if (compactGeometryTimer) { clearTimeout(compactGeometryTimer); compactGeometryTimer = null; }
     saveNormalBoundsNow();
@@ -176,6 +183,7 @@ async function init() {
     onStatus: (payload, summary) => {
       sendToRenderer('status', { status: payload, summary });
       if (hoverServerId && payload && payload.id === hoverServerId) sendHoverData();
+      if (payload && tileWindows.has(payload.id)) sendTileData(payload.id);
       updateTray();
     },
     onTransition: handleTransition
@@ -186,7 +194,22 @@ async function init() {
   }
   createWindow();
   createHoverWindow();
+  syncDetachedTiles();
   monitor.start();
+
+  const clampAllTiles = () => {
+    for (const [id, win] of tileWindows) {
+      if (win.isDestroyed()) continue;
+      const b = win.getBounds();
+      const c = clampTileBounds(b, b.width, b.height);
+      if (c.x !== b.x || c.y !== b.y) {
+        win.setBounds(c);
+        scheduleTileBoundsSave(id);
+      }
+    }
+  };
+  screen.on('display-metrics-changed', clampAllTiles);
+  screen.on('display-removed', clampAllTiles);
 
   historyTimer = setInterval(() => {
     try { historyStore.saveSync(); } catch (err) { console.error('[ServerPulse] Ошибка сохранения истории:', err); }
@@ -663,6 +686,7 @@ function refreshCompactScale() {
   applyWindowChrome();
   relayoutCompactForScale();
   fitHoverWindowHeight(getCompactScale());
+  refreshTiles();
 }
 
 /* ------------------------------------------------------------------ */
@@ -830,6 +854,8 @@ function positionHover() {
 function showHover(serverId, rect) {
   if (!compactApplied || !mainWindow || mainWindow.isDestroyed()) return;
   if (!serverId || !store.getServer(serverId)) return;
+  // Для серверов с отдельной карточкой подсказка при наведении не нужна.
+  if (store.settings.detachedTiles && store.settings.detachedTiles[serverId]) return;
   if (!hoverWindow || hoverWindow.isDestroyed()) createHoverWindow();
   const top = Number(rect && rect.top);
   const rowHeight = Number(rect && rect.height);
@@ -868,8 +894,202 @@ function hideHover() {
   if (hadHover) sendToRenderer('hover:hidden', {});
 }
 
+/* ------------------------------------------------------------------ */
+/*  Отделённые карточки серверов (свободное размещение на экране)      */
+/* ------------------------------------------------------------------ */
+
+function defaultTilePosition(serverId) {
+  const area = screen.getPrimaryDisplay().workArea;
+  const z = compactApplied ? getCompactScale() : 1;
+  const w = Math.round(TILE_WIDTH * z);
+  const h = Math.round(TILE_HEIGHT * z);
+  const win = mainWindow && !mainWindow.isDestroyed() ? mainWindow.getBounds() : null;
+  const count = Object.keys(store.settings.detachedTiles || {}).length;
+  let x = win ? win.x + win.width + 12 : area.x + 24;
+  let y = (win ? win.y : area.y) + 16 + count * (h + 10);
+  x = Math.max(area.x, Math.min(x, area.x + Math.max(0, area.width - w)));
+  y = Math.max(area.y, Math.min(y, area.y + Math.max(0, area.height - h)));
+  return { x: Math.round(x), y: Math.round(y) };
+}
+
+function clampTileBounds(bounds, width, height) {
+  const x0 = Number.isFinite(Number(bounds && bounds.x)) ? Math.round(Number(bounds.x)) : 0;
+  const y0 = Number.isFinite(Number(bounds && bounds.y)) ? Math.round(Number(bounds.y)) : 0;
+  const area = screen.getDisplayMatching({ x: x0, y: y0, width, height }).workArea;
+  return {
+    x: Math.round(Math.max(area.x, Math.min(x0, area.x + Math.max(0, area.width - width)))),
+    y: Math.round(Math.max(area.y, Math.min(y0, area.y + Math.max(0, area.height - height))))
+  };
+}
+
+function applyTileAlwaysOnTop(win) {
+  try { win.setAlwaysOnTop(!!store.settings.alwaysOnTop, 'floating'); }
+  catch { try { win.setAlwaysOnTop(!!store.settings.alwaysOnTop); } catch { /* ignore */ } }
+}
+
+function sendTileData(serverId) {
+  const win = tileWindows.get(serverId);
+  if (!win || win.isDestroyed() || win.webContents.isLoading()) return;
+  const data = hoverDataFor(serverId);
+  if (!data) { closeTileWindow(serverId); return; }
+  win.webContents.send('tile:data', {
+    ...data,
+    compactScale: compactApplied ? getCompactScale() : 1
+  });
+}
+
+function sendAllTileData() {
+  for (const id of [...tileWindows.keys()]) sendTileData(id);
+}
+
+function clearTileBoundsTimer(serverId) {
+  const t = tileBoundsTimers.get(serverId);
+  if (t) { clearTimeout(t); tileBoundsTimers.delete(serverId); }
+}
+
+function scheduleTileBoundsSave(serverId) {
+  clearTileBoundsTimer(serverId);
+  const t = setTimeout(() => {
+    tileBoundsTimers.delete(serverId);
+    const win = tileWindows.get(serverId);
+    if (!win || win.isDestroyed() || !store.settings.detachedTiles[serverId]) return;
+    const b = win.getBounds();
+    store.updateSettings({
+      detachedTiles: { ...store.settings.detachedTiles, [serverId]: { x: b.x, y: b.y } }
+    });
+  }, 450);
+  if (t && typeof t.unref === 'function') t.unref();
+  tileBoundsTimers.set(serverId, t);
+}
+
+function closeTileWindow(serverId) {
+  clearTileBoundsTimer(serverId);
+  const win = tileWindows.get(serverId);
+  tileWindows.delete(serverId);
+  if (win && !win.isDestroyed()) {
+    try { win.destroy(); } catch { /* ignore */ }
+  }
+}
+
+function createTileWindow(serverId) {
+  if (tileWindows.has(serverId)) return tileWindows.get(serverId);
+  const z = compactApplied ? getCompactScale() : 1;
+  const width = Math.round(TILE_WIDTH * z);
+  const height = Math.round(TILE_HEIGHT * z);
+  const pos = clampTileBounds(store.settings.detachedTiles[serverId] || defaultTilePosition(serverId), width, height);
+  const win = new BrowserWindow({
+    x: pos.x, y: pos.y, width, height,
+    show: false,
+    frame: false,
+    transparent: true,
+    backgroundColor: '#00000000',
+    resizable: false,
+    movable: true,
+    minimizable: false,
+    maximizable: false,
+    fullscreenable: false,
+    skipTaskbar: true,
+    focusable: true,
+    alwaysOnTop: !!store.settings.alwaysOnTop,
+    hasShadow: false,
+    title: `${APP_NAME} — ${serverId}`,
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.js'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+      spellcheck: false,
+      backgroundThrottling: false
+    }
+  });
+  applyTileAlwaysOnTop(win);
+  win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  win.webContents.on('will-navigate', (event) => event.preventDefault());
+  win.webContents.on('did-finish-load', () => {
+    try { win.webContents.setZoomFactor(z); } catch { /* ignore */ }
+    sendTileData(serverId);
+    if (!tilesHidden) win.showInactive();
+  });
+  win.on('moved', () => {
+    if (win.isDestroyed()) return;
+    const b = win.getBounds();
+    const c = clampTileBounds(b, b.width, b.height);
+    if (c.x !== b.x || c.y !== b.y) win.setBounds(c);
+    scheduleTileBoundsSave(serverId);
+  });
+  win.on('closed', () => {
+    clearTileBoundsTimer(serverId);
+    tileWindows.delete(serverId);
+  });
+  tileWindows.set(serverId, win);
+  win.loadFile(path.join(__dirname, 'renderer', 'tile.html'));
+  return win;
+}
+
+function syncDetachedTiles() {
+  if (!store) return;
+  const wanted = store.settings.detachedTiles || {};
+  for (const id of [...tileWindows.keys()]) {
+    if (!wanted[id] || !store.getServer(id)) closeTileWindow(id);
+  }
+  for (const id of Object.keys(wanted)) {
+    if (!store.getServer(id)) continue;
+    const win = createTileWindow(id);
+    if (tilesHidden && win.isVisible()) win.hide();
+    else if (!tilesHidden && !win.isVisible() && !win.webContents.isLoading()) win.showInactive();
+  }
+  sendAllTileData();
+}
+
+function refreshTiles() {
+  const z = compactApplied ? getCompactScale() : 1;
+  for (const [id, win] of [...tileWindows]) {
+    if (win.isDestroyed()) continue;
+    try { win.webContents.setZoomFactor(z); } catch { /* ignore */ }
+    const b = win.getBounds();
+    const w = Math.round(TILE_WIDTH * z);
+    const h = Math.round(TILE_HEIGHT * z);
+    const pos = clampTileBounds(b, w, h);
+    win.setBounds({ ...pos, width: w, height: h });
+    applyTileAlwaysOnTop(win);
+    sendTileData(id);
+  }
+}
+
+function destroyAllTileWindows() {
+  for (const id of [...tileWindows.keys()]) closeTileWindow(id);
+}
+
+function setDetachedTile(serverId, detached, rect = null) {
+  const id = String(serverId || '');
+  if (!store.getServer(id)) return { ok: false, error: 'Сервер не найден' };
+  const next = { ...(store.settings.detachedTiles || {}) };
+  if (detached) {
+    if (next[id]) return { ok: true, detached: true };
+    if (Object.keys(next).length >= DETACHED_TILE_MAX) {
+      return { ok: false, error: `Максимум ${DETACHED_TILE_MAX} отдельных карточек` };
+    }
+    const z = compactApplied ? getCompactScale() : 1;
+    const w = Math.round(TILE_WIDTH * z);
+    const h = Math.round(TILE_HEIGHT * z);
+    const base = rect && Number.isFinite(Number(rect.x)) && Number.isFinite(Number(rect.y))
+      ? { x: Number(rect.x), y: Number(rect.y) }
+      : defaultTilePosition(id);
+    next[id] = clampTileBounds(base, w, h);
+  } else {
+    if (!next[id]) return { ok: true, detached: false };
+    delete next[id];
+  }
+  tilesHidden = false;
+  store.updateSettings({ detachedTiles: next });
+  syncDetachedTiles();
+  broadcastSnapshot();
+  return { ok: true, detached };
+}
+
 function applyImportedWindowSettings() {
   applyAlwaysOnTop(store.settings.alwaysOnTop);
+  syncDetachedTiles();
   if (mainWindow && !mainWindow.isDestroyed() && !!store.settings.compactMode !== compactApplied) {
     setCompactMode(!!store.settings.compactMode, { persist: false });
   } else if (compactApplied) {
@@ -1024,6 +1244,7 @@ function updateTray() {
       click: (item) => {
         store.updateSettings({ alwaysOnTop: !!item.checked });
         applyAlwaysOnTop(!!item.checked);
+        refreshTiles();
         broadcastSnapshot();
         updateTray();
       }
@@ -1053,6 +1274,30 @@ function updateTray() {
         updateTray();
       }
     },
+    ...(Object.keys(store.settings.detachedTiles || {}).length ? [
+      { type: 'separator' },
+      {
+        label: tilesHidden ? 'Показать отдельные карточки' : 'Скрыть отдельные карточки',
+        click: () => {
+          tilesHidden = !tilesHidden;
+          for (const win of tileWindows.values()) {
+            if (win.isDestroyed()) continue;
+            if (tilesHidden) win.hide();
+            else win.showInactive();
+          }
+          updateTray();
+        }
+      },
+      {
+        label: 'Вернуть все карточки в список',
+        click: () => {
+          tilesHidden = false;
+          store.updateSettings({ detachedTiles: {} });
+          syncDetachedTiles();
+          broadcastSnapshot();
+        }
+      }
+    ] : []),
     { type: 'separator' },
     {
       label: 'Выход',
@@ -1147,6 +1392,7 @@ function broadcastSnapshot() {
     if (!compactApplied || !store.getServer(hoverServerId)) hideHover();
     else sendHoverData();
   }
+  syncDetachedTiles();
   updateTray();
 }
 
@@ -1212,6 +1458,38 @@ function registerIpc() {
       clearHoverTimer();
       revealHover();
     }
+  });
+
+  /* --- Отделённые карточки серверов --- */
+  ipcMain.handle('tiles:toggle', (event, serverId, rect) => {
+    if (!mainWindow || mainWindow.isDestroyed() || event.sender !== mainWindow.webContents) return { ok: false };
+    const detached = !!(store.settings.detachedTiles && store.settings.detachedTiles[String(serverId)]);
+    return setDetachedTile(serverId, !detached, rect);
+  });
+
+  ipcMain.handle('tiles:reattach', (event, serverId) => {
+    if (!mainWindow || mainWindow.isDestroyed() || event.sender !== mainWindow.webContents) return { ok: false };
+    return setDetachedTile(serverId, false);
+  });
+
+  ipcMain.handle('tiles:open', (event, serverId) => {
+    const id = String(serverId || '');
+    const win = tileWindows.get(id);
+    if (!win || win.isDestroyed() || event.sender !== win.webContents) return { ok: false };
+    pendingFocusServerId = id;
+    if (store.settings.compactMode) setCompactMode(false, { persist: true });
+    showMainWindow();
+    broadcastSnapshot();
+    return { ok: true };
+  });
+
+  ipcMain.on('tiles:bounds', (event, serverId, bounds) => {
+    const win = tileWindows.get(String(serverId || ''));
+    if (!win || win.isDestroyed() || event.sender !== win.webContents) return;
+    const b = win.getBounds();
+    const c = clampTileBounds(bounds, b.width, b.height);
+    win.setBounds(c);
+    scheduleTileBoundsSave(String(serverId));
   });
 
   ipcMain.handle('servers:add', (_event, input) => {
@@ -1356,6 +1634,7 @@ function registerIpc() {
       if (Object.prototype.hasOwnProperty.call(patch, 'alwaysOnTop') && typeof patch.alwaysOnTop === 'boolean') {
         store.updateSettings({ alwaysOnTop: patch.alwaysOnTop });
         applyAlwaysOnTop(patch.alwaysOnTop);
+        refreshTiles();
       }
       if (Object.prototype.hasOwnProperty.call(patch, 'compactAutoFit') && typeof patch.compactAutoFit === 'boolean') {
         setCompactAutoFit(patch.compactAutoFit);

@@ -16,6 +16,8 @@ const COMPACT_SCALE_MIN = 0.7;
 const COMPACT_SCALE_MAX = 1.5;
 const COMPACT_MIN_WIDTH = 200;
 const COMPACT_MIN_HEIGHT = 120;
+const DETACHED_TILE_MAX = 8;
+const DETACHED_ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
 
 const DEFAULT_SETTINGS = Object.freeze({
   alwaysOnTop: false,
@@ -32,6 +34,7 @@ const DEFAULT_SETTINGS = Object.freeze({
   theme: DEFAULT_THEME,
   pausedAll: false,
   selectedServerId: null,
+  detachedTiles: {},
   chartRange: '24h',
   windowBounds: null
 });
@@ -98,6 +101,24 @@ function sanitizeCompactSize(raw) {
   };
 }
 
+/** Позиции отделённых карточек: { serverId: { x, y } }, не более DETACHED_TILE_MAX. */
+function sanitizeDetachedTiles(raw) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
+  const out = {};
+  for (const [id, value] of Object.entries(raw)) {
+    if (Object.keys(out).length >= DETACHED_TILE_MAX) break;
+    if (!DETACHED_ID_RE.test(id) || !value || typeof value !== 'object') continue;
+    const x = toFiniteNumber(value.x);
+    const y = toFiniteNumber(value.y);
+    if (x === null || y === null) continue;
+    out[id] = {
+      x: Math.round(Math.min(100000, Math.max(-100000, x))),
+      y: Math.round(Math.min(100000, Math.max(-100000, y)))
+    };
+  }
+  return out;
+}
+
 function sanitizeSettings(raw, base = DEFAULT_SETTINGS) {
   const src = raw && typeof raw === 'object' ? raw : {};
   const out = { ...base };
@@ -130,6 +151,9 @@ function sanitizeSettings(raw, base = DEFAULT_SETTINGS) {
   }
   if (Object.prototype.hasOwnProperty.call(src, 'compactSize')) {
     out.compactSize = src.compactSize === null ? null : (sanitizeCompactSize(src.compactSize) || base.compactSize || null);
+  }
+  if (src.detachedTiles && typeof src.detachedTiles === 'object' && !Array.isArray(src.detachedTiles)) {
+    out.detachedTiles = sanitizeDetachedTiles(src.detachedTiles);
   }
   return out;
 }
@@ -194,6 +218,17 @@ class ConfigStore {
     if (this.settings.selectedServerId && !this.getServer(this.settings.selectedServerId)) {
       this.settings.selectedServerId = null;
     }
+    this._pruneDetachedTiles();
+  }
+
+  /** Удаляет позиции карточек серверов, которых больше нет в конфиге. */
+  _pruneDetachedTiles() {
+    const ids = new Set(this.servers.map((s) => s.id));
+    const next = {};
+    for (const [id, pos] of Object.entries(this.settings.detachedTiles || {})) {
+      if (ids.has(id)) next[id] = pos;
+    }
+    this.settings.detachedTiles = next;
   }
 
   _sanitizeServers(list) {
@@ -352,6 +387,11 @@ class ConfigStore {
     this.servers = this.servers.filter((s) => s.id !== id);
     if (this.servers.length === before) return false;
     if (this.settings.selectedServerId === id) this.settings.selectedServerId = null;
+    if (this.settings.detachedTiles && this.settings.detachedTiles[id]) {
+      const next = { ...this.settings.detachedTiles };
+      delete next[id];
+      this.settings.detachedTiles = next;
+    }
     this.save();
     return true;
   }
@@ -470,6 +510,7 @@ class ConfigStore {
 
     this.servers = normalized;
     this.settings = nextSettings;
+    this._pruneDetachedTiles();
     this.save();
     return { serversCount: normalized.length, settings: this.settings };
   }
@@ -486,6 +527,8 @@ module.exports = {
   COMPACT_SCALE_MAX,
   COMPACT_MIN_WIDTH,
   COMPACT_MIN_HEIGHT,
+  DETACHED_TILE_MAX,
+  sanitizeDetachedTiles,
   IMPORT_SETTING_KEYS,
   sanitizeSettings,
   sanitizeBounds,

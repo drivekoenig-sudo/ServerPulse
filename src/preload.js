@@ -30,6 +30,11 @@ contextBridge.exposeInMainWorld('serverPulse', {
   // Компактный вид: подгонка высоты окна под список серверов и масштаб
   fitCompactHeight: (height) => ipcRenderer.send('compact:fit-height', height),
   compactScale: (action) => ipcRenderer.invoke('compact:scale', action),
+  // Отделённые карточки серверов
+  toggleDetachedTile: (serverId, rect) => ipcRenderer.invoke('tiles:toggle', serverId, rect),
+  reattachTile: (serverId) => ipcRenderer.invoke('tiles:reattach', serverId),
+  tileOpenServer: (serverId) => ipcRenderer.invoke('tiles:open', serverId),
+  tileSetBounds: (serverId, bounds) => ipcRenderer.send('tiles:bounds', serverId, bounds),
   // Всплывающая карточка сервера (для окна-подсказки)
   reportHoverHeight: (height) => ipcRenderer.send('hover:height', height),
   hoverShow: (payload) => ipcRenderer.send('hover:show', payload),
@@ -43,6 +48,7 @@ contextBridge.exposeInMainWorld('serverPulse', {
   onToast: (cb) => subscribe('toast', cb),
   onHistoryReset: (cb) => subscribe('history:reset', cb),
   onHoverData: (cb) => subscribe('hover:data', cb),
+  onTileData: (cb) => subscribe('tile:data', cb),
   onHoverHidden: (cb) => subscribe('hover:hidden', cb),
   onRefitCompact: (cb) => subscribe('compact:refit', cb)
 });
